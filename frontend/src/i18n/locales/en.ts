@@ -5732,6 +5732,8 @@ export default {
     maxSpoolsPlaceholder: 'No limit',
     maxSpoolsHint: 'Optional. How many spools fit in here; the storage overview shows free slots.',
     maxSpoolsInvalid: 'Max. spools must be a whole number from 1 to 1000',
+    slotsFree: '{{free}} free',
+    slotsFull: 'full',
     createPlaceholder: 'e.g. Shelf A, Drawer 1',
     nameRequired: 'Location name is required',
     created: 'Location created',
@@ -6105,6 +6107,7 @@ export default {
     // dropdown header. `storageLocationNone` is new (the "no location set"
     // group, mirrors `categoryNone`).
     storageLocationNone: 'No location set',
+    openInStorage: 'Show {{name}} on the storage page',
     lowStockThresholdOverride: 'Low-stock threshold (this spool)',
     lowStockThresholdOverrideHelp: 'Leave blank to use the global threshold ({{global}}%).',
     // Optional nozzle temperature range, filled in from the slicer preset (#3769)

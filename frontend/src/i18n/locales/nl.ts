@@ -5730,6 +5730,8 @@ export default {
     maxSpoolsPlaceholder: 'Geen limiet',
     maxSpoolsHint: 'Optioneel. Hoeveel spoelen hier passen; het opslagoverzicht toont vrije plekken.',
     maxSpoolsInvalid: 'Max. spoelen moet een geheel getal van 1 tot 1000 zijn',
+    slotsFree: '{{free}} vrij',
+    slotsFull: 'vol',
     createPlaceholder: 'bijv. Plank A, Lade 1',
     nameRequired: 'Locatienaam is verplicht',
     created: 'Locatie gemaakt',
@@ -6102,6 +6104,7 @@ export default {
     // dropdown header. `storageLocationNone` is new (the "no location set"
     // group, mirrors `categoryNone`).
     storageLocationNone: 'Geen locatie ingesteld',
+    openInStorage: '{{name}} tonen op de opslagpagina',
     lowStockThresholdOverride: 'Drempel lage voorraad (deze spoel)',
     lowStockThresholdOverrideHelp: 'Laat leeg om de globale drempel ({{global}}%) te gebruiken.',
     nozzleTemp: 'Nozzletemperatuur',

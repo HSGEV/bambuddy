@@ -5697,6 +5697,8 @@ export default {
     maxSpoolsPlaceholder: 'Sin límite',
     maxSpoolsHint: 'Opcional. Cuántas bobinas caben aquí; la vista de almacenamiento muestra los huecos libres.',
     maxSpoolsInvalid: 'Máx. de bobinas debe ser un número entero de 1 a 1000',
+    slotsFree: '{{free}} libres',
+    slotsFull: 'lleno',
     createPlaceholder: 'p. ej. Estante A, Cajón 1',
     nameRequired: 'El nombre de la ubicación es obligatorio',
     created: 'Ubicación creada',
@@ -6065,6 +6067,7 @@ export default {
     categoryNone: 'Sin categoría',
     // #1400: storage-location filter chip
     storageLocationNone: 'Sin ubicación establecida',
+    openInStorage: 'Mostrar {{name}} en la página de almacenamiento',
     lowStockThresholdOverride: 'Umbral de existencias bajas (esta bobina)',
     lowStockThresholdOverrideHelp: 'Déjelo en blanco para usar el umbral global ({{global}}%).',
     nozzleTemp: 'Temperatura de la boquilla',

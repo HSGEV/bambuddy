@@ -5762,6 +5762,8 @@ errors: {
     maxSpoolsPlaceholder: 'Ingen gräns',
     maxSpoolsHint: 'Valfritt. Hur många spolar som ryms här; förvaringsöversikten visar lediga platser.',
     maxSpoolsInvalid: 'Max antal spolar måste vara ett heltal från 1 till 1000',
+    slotsFree: '{{free}} lediga',
+    slotsFull: 'fullt',
     createPlaceholder: 't.ex. Hylla A, Låda 1',
     nameRequired: 'Platsnamn krävs',
     created: 'Plats skapad',
@@ -6134,6 +6136,7 @@ errors: {
     // dropdown header. `storageLocationNone` is new (the "no location set"
     // group, mirrors `categoryNone`).
     storageLocationNone: 'Ingen lagringsplats inställd',
+    openInStorage: 'Visa {{name}} på lagersidan',
     lowStockThresholdOverride: 'Lågt lagertröskelvärde (denna rulle)',
     lowStockThresholdOverrideHelp: 'Lämna tomt för att använda det globala tröskelvärdet ({{global}}%).',
     nozzleTemp: 'Munstyckstemperatur',

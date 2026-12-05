@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef, useCallback, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
@@ -337,12 +337,22 @@ const columnCells: Record<string, (ctx: CellCtx) => ReactNode> = {
       </span>
     );
   },
-  storage_location: ({ spool }) => {
+  storage_location: ({ spool, t }) => {
     if (!spool.storage_location) return <span className="text-sm text-bambu-gray">-</span>;
+    const chipClass =
+      'inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400';
+    // A spool that only carries the legacy storage_location text has no
+    // location to open on the storage page, so it stays plain text.
+    if (!spool.location_id) return <span className={chipClass}>{spool.storage_location}</span>;
     return (
-      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400">
+      <Link
+        to={`/storage#location-${spool.location_id}`}
+        onClick={(e) => e.stopPropagation()}
+        title={t('inventory.openInStorage', { name: spool.storage_location })}
+        className={`${chipClass} hover:underline`}
+      >
         {spool.storage_location}
-      </span>
+      </Link>
     );
   },
   temperature: ({ spool, locationReadingsMap, t, colorizeLocationSensors, locationSensorAboveColor, locationSensorBelowColor, locationSensorOptimalColor }) => {
@@ -2938,9 +2948,9 @@ function SpoolCard({
             </span>
           </div>
         </div>
-        {spool.location_id && (
+        {(spool.location_id || spool.storage_location) && (
           <SpoolLocationFooter
-            locationId={spool.location_id}
+            locationId={spool.location_id ?? null}
             locationName={spool.storage_location ?? null}
             isLast={!spool.note}
             colorize={colorizeLocationSensors}
@@ -2999,7 +3009,8 @@ function locationSensorCellColor(
 function SpoolLocationFooter({
   locationId, locationName, isLast, colorize, aboveColor, belowColor, optimalColor,
 }: {
-  locationId: number;
+  /** null for a legacy spool that only has the storage_location text. */
+  locationId: number | null;
   locationName: string | null;
   isLast: boolean;
   colorize: boolean;
@@ -3020,7 +3031,7 @@ function SpoolLocationFooter({
     queryKey: ['locationHaSensors'],
     queryFn: () => api.getLocationHASensors(),
   });
-  const hasSensor = (sensorsList ?? []).some((s) => s.location_id === locationId);
+  const hasSensor = locationId !== null && (sensorsList ?? []).some((s) => s.location_id === locationId);
 
   // Same query key as the table-view columns' fetch in InventoryPage's body
   // (unfiltered, show_on_card=false) — this is a cache read whenever that
@@ -3029,13 +3040,45 @@ function SpoolLocationFooter({
   // instead of on the server.
   const { data: allReadings } = useQuery({
     queryKey: ['locationHaSensorReadings', locationId],
-    queryFn: () => api.getLocationHASensorReadings(locationId, false),
+    queryFn: () => api.getLocationHASensorReadings(locationId as number, false),
     refetchInterval: pollIntervalMs,
     enabled: hasSensor,
   });
-  const readings = allReadings?.filter((r) => r.show_on_card);
+  const readings = allReadings?.filter((r) => r.show_on_card) ?? [];
 
-  if (!readings?.length) return null;
+  if (!locationName && readings.length === 0) return null;
+
+  const nameLabel = locationName
+    ? locationId !== null
+      ? (
+        <Link
+          to={`/storage#location-${locationId}`}
+          onClick={(e) => e.stopPropagation()}
+          title={t('inventory.openInStorage', { name: locationName })}
+          className="inline-flex items-center gap-1 min-w-0 truncate hover:text-bambu-green hover:underline"
+        >
+          <MapPin className="w-3 h-3 flex-shrink-0" />
+          <span className="truncate">{locationName}</span>
+        </Link>
+      )
+      : (
+        <span className="inline-flex items-center gap-1 min-w-0 truncate">
+          <MapPin className="w-3 h-3 flex-shrink-0" />
+          <span className="truncate">{locationName}</span>
+        </span>
+      )
+    : null;
+
+  // No sensor on this location: the footer is just the (linked) name.
+  if (readings.length === 0) {
+    return (
+      <div
+        className={`flex items-center gap-2 pt-3 border-t border-bambu-dark-tertiary text-xs text-bambu-gray ${isLast ? '-mb-1' : ''}`}
+      >
+        {nameLabel}
+      </div>
+    );
+  }
 
   const batteryReading = readings.find((r) => r.device_class === 'battery');
   const otherReadings = readings
@@ -3050,8 +3093,8 @@ function SpoolLocationFooter({
     <div
       className={`flex items-center gap-2 pt-3 border-t border-bambu-dark-tertiary text-xs text-bambu-gray ${isLast ? '-mb-1' : ''}`}
     >
-      {locationName && <span className="truncate">{locationName}</span>}
-      <span className="text-bambu-gray/40">|</span>
+      {nameLabel}
+      {nameLabel && <span className="text-bambu-gray/40">|</span>}
       <div className="flex items-center gap-3">
         {otherReadings.map((reading, index) => {
           const Icon = iconForHASensor(reading);

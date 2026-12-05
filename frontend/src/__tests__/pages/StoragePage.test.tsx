@@ -2,7 +2,7 @@
  * Tests for the StoragePage overview: boxes, free slots, sensors, drag-and-drop.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { render } from '../utils';
@@ -117,5 +117,31 @@ describe('StoragePage', () => {
 
     await waitFor(() => expect(patched).not.toBeNull());
     expect(patched).toEqual({ id: '3', body: { location_id: 11 } });
+  });
+
+  describe('deep link from the inventory (#location-<id>)', () => {
+    afterEach(() => {
+      window.history.pushState({}, '', '/');
+      vi.restoreAllMocks();
+    });
+
+    it('scrolls to the linked box and rings it', async () => {
+      const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+      window.history.pushState({}, '', '/storage#location-11');
+      render(<StoragePage />);
+      const box = await screen.findByTestId('storage-box-11');
+      expect(box).toHaveAttribute('id', 'location-11');
+      await waitFor(() => expect(box).toHaveAttribute('data-highlighted', 'true'));
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(scrollSpy.mock.instances[0]).toBe(box);
+      expect(screen.getByTestId('storage-box-10')).not.toHaveAttribute('data-highlighted');
+    });
+
+    it('does not scroll without a hash', async () => {
+      const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+      render(<StoragePage />);
+      await screen.findByTestId('storage-box-11');
+      expect(scrollSpy).not.toHaveBeenCalled();
+    });
   });
 });

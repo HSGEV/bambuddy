@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Boxes, Loader2, MapPin, Search, Warehouse } from 'lucide-react';
@@ -139,6 +139,8 @@ interface StorageBoxCardProps {
   canMove: boolean;
   draggingSpoolId: number | null;
   dimmedSpoolIds: Set<number> | null;
+  /** True for a moment after a deep link (#location-<id>) jumped here. */
+  highlighted: boolean;
   onDragStart: (spoolId: number) => void;
   onDragEnd: () => void;
   onDropSpool: (spoolId: number, targetLocationId: number) => void;
@@ -150,6 +152,7 @@ function StorageBoxCard({
   canMove,
   draggingSpoolId,
   dimmedSpoolIds,
+  highlighted,
   onDragStart,
   onDragEnd,
   onDropSpool,
@@ -167,7 +170,9 @@ function StorageBoxCard({
 
   return (
     <section
+      id={`location-${box.id}`}
       data-testid={`storage-box-${box.id}`}
+      data-highlighted={highlighted ? 'true' : undefined}
       onDragOver={(e) => {
         if (!acceptsDrop) return;
         e.preventDefault();
@@ -184,9 +189,11 @@ function StorageBoxCard({
         const spoolId = Number(e.dataTransfer.getData(DRAG_MIME));
         if (Number.isInteger(spoolId) && spoolId > 0) onDropSpool(spoolId, box.id);
       }}
-      className={`rounded-xl border bg-bambu-dark-secondary transition-colors ${
+      className={`rounded-xl border bg-bambu-dark-secondary transition-shadow ${
         dragOver ? 'border-bambu-green ring-2 ring-bambu-green/40' : 'border-bambu-dark-tertiary'
-      } ${acceptsDrop && !dragOver ? 'border-dashed border-bambu-green/50' : ''}`}
+      } ${acceptsDrop && !dragOver ? 'border-dashed border-bambu-green/50' : ''} ${
+        highlighted && !dragOver ? 'border-bambu-green ring-2 ring-bambu-green' : ''
+      }`}
     >
       <header className="flex items-center justify-between gap-3 px-4 py-3 border-b border-bambu-dark-tertiary/60">
         <h2 className="flex items-center gap-2 text-white font-semibold min-w-0">
@@ -247,6 +254,10 @@ export default function StoragePage() {
   const [onlyFree, setOnlyFree] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [draggingSpoolId, setDraggingSpoolId] = useState<number | null>(null);
+  const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  // The hash a jump has already been done for, so a refetch does not scroll again.
+  const jumpedHashRef = useRef<string | null>(null);
+  const { hash } = useLocation();
 
   const { data: spoolmanSettings } = useQuery({
     queryKey: ['spoolman-settings'],
@@ -331,6 +342,36 @@ export default function StoragePage() {
     });
   }, [boxes, onlyFree, onlyAlerts, readingsByLocation, query, dimmedSpoolIds, draggingSpoolId]);
 
+  // Deep link from the inventory (/storage#location-<id>): clear the filters
+  // so the target box cannot be hidden, then scroll to it once it is rendered
+  // and ring it for a moment.
+  const targetId = useMemo(() => {
+    const match = /^#location-(\d+)$/.exec(hash);
+    return match ? Number(match[1]) : null;
+  }, [hash]);
+  const isLoading = !spoolmanReady || spoolsLoading || locationsLoading;
+
+  useEffect(() => {
+    if (targetId === null || isLoading || jumpedHashRef.current === hash) return;
+    if (search || onlyAlerts || onlyFree) {
+      setSearch('');
+      setOnlyAlerts(false);
+      setOnlyFree(false);
+      return;
+    }
+    const el = document.getElementById(`location-${targetId}`);
+    if (!el) return;
+    jumpedHashRef.current = hash;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedId(targetId);
+  }, [targetId, hash, isLoading, search, onlyAlerts, onlyFree, visibleBoxes]);
+
+  useEffect(() => {
+    if (highlightedId === null) return;
+    const timer = window.setTimeout(() => setHighlightedId(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [highlightedId]);
+
   const moveMutation = useMutation({
     mutationFn: ({ spoolId, locationId }: { spoolId: number; locationId: number }) => {
       const data = { location_id: locationId === UNASSIGNED ? null : locationId };
@@ -355,7 +396,6 @@ export default function StoragePage() {
     moveMutation.mutate({ spoolId, locationId: targetId });
   };
 
-  const isLoading = !spoolmanReady || spoolsLoading || locationsLoading;
   const totalSpools = spools.length;
   const placed = spools.filter((s) => s.location_id).length;
 
@@ -419,6 +459,7 @@ export default function StoragePage() {
               canMove={canMove}
               draggingSpoolId={draggingSpoolId}
               dimmedSpoolIds={dimmedSpoolIds}
+              highlighted={highlightedId === box.id}
               onDragStart={setDraggingSpoolId}
               onDragEnd={() => setDraggingSpoolId(null)}
               onDropSpool={handleDropSpool}

@@ -5727,6 +5727,8 @@ export default {
     maxSpoolsPlaceholder: "Без обмеження",
     maxSpoolsHint: "Необов’язково. Скільки котушок тут вміщується; огляд зберігання показує вільні місця.",
     maxSpoolsInvalid: "Макс. котушок має бути цілим числом від 1 до 1000",
+    slotsFree: 'вільно: {{free}}',
+    slotsFull: 'заповнено',
     createPlaceholder: "напр. Полиця А, ящик 1",
     nameRequired: "Потрібно вказати назву місця",
     created: "Розташування створено",
@@ -6098,6 +6100,7 @@ export default {
     // dropdown header. `storageLocationNone` is new (the "no location set"
     // group, mirrors `categoryNone`).
     storageLocationNone: "Місцезнаходження не встановлено",
+    openInStorage: 'Показати {{name}} на сторінці зберігання',
     lowStockThresholdOverride: "Поріг низького запасу (ця котушка)",
     lowStockThresholdOverrideHelp: "Залиште поле порожнім, щоб використовувати глобальне порогове значення ({{global}}%).",
     nozzleTemp: "Температура сопла",

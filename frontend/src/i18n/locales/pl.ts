@@ -5732,6 +5732,8 @@ export default {
     maxSpoolsPlaceholder: 'Bez limitu',
     maxSpoolsHint: 'Opcjonalnie. Ile szpul się tu mieści; przegląd magazynu pokazuje wolne miejsca.',
     maxSpoolsInvalid: 'Maks. szpul musi być liczbą całkowitą od 1 do 1000',
+    slotsFree: 'wolne: {{free}}',
+    slotsFull: 'pełne',
     createPlaceholder: 'np. Półka A, Szuflada 1',
     nameRequired: 'Nazwa lokalizacji jest wymagana',
     created: 'Utworzono lokalizację',
@@ -6104,6 +6106,7 @@ export default {
     // dropdown header. `storageLocationNone` is new (the "no location set"
     // group, mirrors `categoryNone`).
     storageLocationNone: 'Brak lokalizacji',
+    openInStorage: 'Pokaż {{name}} na stronie magazynu',
     lowStockThresholdOverride: 'Próg niskiego stanu (ta szpula)',
     lowStockThresholdOverrideHelp: 'Pozostaw puste, aby użyć progu globalnego ({{global}}%).',
     nozzleTemp: 'Temperatura dyszy',
