@@ -26,6 +26,7 @@ export function LocationsModal({ open, onClose, onPickLocation, startCreating }:
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<StorageLocation | null>(null);
   const [name, setName] = useState('');
+  const [maxSpools, setMaxSpools] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<StorageLocation | null>(null);
 
   const { data: locations = [], isLoading } = useQuery({
@@ -57,10 +58,14 @@ export function LocationsModal({ open, onClose, onPickLocation, startCreating }:
     mutationFn: async () => {
       const trimmed = name.trim();
       if (!trimmed) throw new Error(t('locations.nameRequired'));
-      if (editing) {
-        return api.updateLocation(editing.id, { name: trimmed });
+      const parsedMax = maxSpools.trim() === '' ? null : Number.parseInt(maxSpools, 10);
+      if (parsedMax !== null && (!Number.isInteger(parsedMax) || parsedMax < 1 || parsedMax > 1000)) {
+        throw new Error(t('locations.maxSpoolsInvalid'));
       }
-      return api.createLocation({ name: trimmed });
+      if (editing) {
+        return api.updateLocation(editing.id, { name: trimmed, max_spools: parsedMax });
+      }
+      return api.createLocation({ name: trimmed, max_spools: parsedMax });
     },
     onSuccess: (saved) => {
       showToast(t(editing ? 'locations.updated' : 'locations.created'), 'success');
@@ -80,6 +85,7 @@ export function LocationsModal({ open, onClose, onPickLocation, startCreating }:
       setEditorOpen(false);
       setEditing(null);
       setName('');
+      setMaxSpools('');
     },
     onError: (err: Error) => {
       showToast(err.message || t('locations.saveFailed'), 'error');
@@ -101,6 +107,7 @@ export function LocationsModal({ open, onClose, onPickLocation, startCreating }:
   const openCreate = () => {
     setEditing(null);
     setName('');
+    setMaxSpools('');
     setEditorOpen(true);
   };
 
@@ -108,6 +115,7 @@ export function LocationsModal({ open, onClose, onPickLocation, startCreating }:
     if (open && startCreating) {
       setEditing(null);
       setName('');
+      setMaxSpools('');
       setEditorOpen(true);
     }
   }, [open, startCreating]);
@@ -115,6 +123,7 @@ export function LocationsModal({ open, onClose, onPickLocation, startCreating }:
   const openEdit = (location: StorageLocation) => {
     setEditing(location);
     setName(location.name);
+    setMaxSpools(location.max_spools === null ? '' : String(location.max_spools));
     setEditorOpen(true);
   };
 
@@ -127,6 +136,7 @@ export function LocationsModal({ open, onClose, onPickLocation, startCreating }:
     setEditorOpen(false);
     setEditing(null);
     setName('');
+    setMaxSpools('');
   }, [saveMutation.isPending, startCreating, onClose]);
 
   // Esc closes the inner editor first; if it's closed, Esc closes the outer
@@ -173,6 +183,21 @@ export function LocationsModal({ open, onClose, onPickLocation, startCreating }:
         onChange={(e) => setName(e.target.value)}
         autoFocus
       />
+      <label className="block text-sm font-medium text-bambu-gray mb-1" htmlFor="location-max-spools">
+        {t('locations.maxSpools')}
+      </label>
+      <input
+        id="location-max-spools"
+        type="number"
+        min={1}
+        max={1000}
+        step={1}
+        className="w-full px-3 py-2 bg-bambu-dark border border-bambu-dark-tertiary rounded-lg text-white text-sm focus:outline-none focus:border-bambu-green mb-1"
+        placeholder={t('locations.maxSpoolsPlaceholder')}
+        value={maxSpools}
+        onChange={(e) => setMaxSpools(e.target.value)}
+      />
+      <p className="text-xs text-bambu-gray mb-4">{t('locations.maxSpoolsHint')}</p>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={closeEditor}>
           {t('common.cancel')}
@@ -275,7 +300,9 @@ export function LocationsModal({ open, onClose, onPickLocation, startCreating }:
                   >
                     <td className="px-4 py-3 text-white font-medium truncate">{loc.name}</td>
                     <td className="px-2 py-3 text-right text-bambu-gray">{sensorCountByLocation[loc.id] ?? 0}</td>
-                    <td className="pl-[28px] pr-4 py-3 text-right text-bambu-gray">{loc.spool_count}</td>
+                    <td className="pl-[28px] pr-4 py-3 text-right text-bambu-gray">
+                      {loc.max_spools ? `${loc.spool_count} / ${loc.max_spools}` : loc.spool_count}
+                    </td>
                     <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
                         <button
