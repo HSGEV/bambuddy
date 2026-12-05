@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Boxes, Loader2, MapPin, Search, Warehouse } from 'lucide-react';
+import { AlertTriangle, Boxes, Loader2, MapPin, Pencil, Search, Warehouse } from 'lucide-react';
 import { api, type InventorySpool, type LocationHASensorReading, type StorageLocation } from '../api/client';
 import { Button } from '../components/Button';
 import { FilamentSwatch } from '../components/FilamentSwatch';
+import { LocationEditorModal } from '../components/LocationEditorModal';
 import { LocationsModal } from '../components/LocationsModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -146,6 +147,8 @@ interface StorageBoxCardProps {
   /** True for a moment after a deep link (#location-<id>) jumped here. */
   highlighted: boolean;
   highlightedSpoolId: number | null;
+  /** Set when the user may edit locations; the box then shows its edit button. */
+  onEdit: (() => void) | null;
   onDragStart: (spoolId: number) => void;
   onDragEnd: () => void;
   onDropSpool: (spoolId: number, targetLocationId: number) => void;
@@ -159,6 +162,7 @@ function StorageBoxCard({
   dimmedSpoolIds,
   highlighted,
   highlightedSpoolId,
+  onEdit,
   onDragStart,
   onDragEnd,
   onDropSpool,
@@ -210,15 +214,28 @@ function StorageBoxCard({
           )}
           <span className="truncate">{isUnassigned ? t('storage.unassigned') : box.name}</span>
         </h2>
-        <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs flex-shrink-0 ${
-            overCapacity ? 'bg-red-500/15 text-red-400' : 'bg-bambu-dark-tertiary text-bambu-gray'
-          }`}
-          title={overCapacity ? t('storage.overCapacity', { count: count - (box.maxSpools ?? 0) }) : undefined}
-        >
-          {overCapacity && <AlertTriangle className="w-3 h-3" />}
-          {box.maxSpools !== null ? `${count} / ${box.maxSpools}` : count}
-        </span>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs flex-shrink-0 ${
+              overCapacity ? 'bg-red-500/15 text-red-400' : 'bg-bambu-dark-tertiary text-bambu-gray'
+            }`}
+            title={overCapacity ? t('storage.overCapacity', { count: count - (box.maxSpools ?? 0) }) : undefined}
+          >
+            {overCapacity && <AlertTriangle className="w-3 h-3" />}
+            {box.maxSpools !== null ? `${count} / ${box.maxSpools}` : count}
+          </span>
+          {onEdit && !isUnassigned && (
+            <button
+              type="button"
+              onClick={onEdit}
+              className="p-1.5 -mr-1.5 flex-shrink-0 text-bambu-gray hover:text-bambu-green rounded"
+              title={t('locations.edit')}
+              aria-label={t('locations.editAria', { name: box.name })}
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </header>
 
       <SensorRow readings={readings} />
@@ -260,6 +277,7 @@ export default function StoragePage() {
   const [onlyAlerts, setOnlyAlerts] = useState(false);
   const [onlyFree, setOnlyFree] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  const [editingLocationId, setEditingLocationId] = useState<number | null>(null);
   const [draggingSpoolId, setDraggingSpoolId] = useState<number | null>(null);
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
   const [highlightedSpoolId, setHighlightedSpoolId] = useState<number | null>(null);
@@ -418,6 +436,7 @@ export default function StoragePage() {
     moveMutation.mutate({ spoolId, locationId: targetId });
   };
 
+  const editingLocation = editingLocationId !== null ? locations.find((l) => l.id === editingLocationId) ?? null : null;
   const totalSpools = spools.length;
   const placed = spools.filter((s) => s.location_id).length;
 
@@ -483,6 +502,7 @@ export default function StoragePage() {
               dimmedSpoolIds={dimmedSpoolIds}
               highlighted={highlightedId === box.id}
               highlightedSpoolId={highlightedSpoolId}
+              onEdit={canMove ? () => setEditingLocationId(box.id) : null}
               onDragStart={setDraggingSpoolId}
               onDragEnd={() => setDraggingSpoolId(null)}
               onDropSpool={handleDropSpool}
@@ -492,6 +512,14 @@ export default function StoragePage() {
       )}
 
       <LocationsModal open={manageOpen} onClose={() => setManageOpen(false)} />
+
+      {editingLocation && (
+        <LocationEditorModal
+          location={editingLocation}
+          sensorCount={sensors.filter((sensor) => sensor.location_id === editingLocation.id).length}
+          onClose={() => setEditingLocationId(null)}
+        />
+      )}
     </div>
   );
 }

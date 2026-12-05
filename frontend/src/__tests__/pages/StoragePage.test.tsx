@@ -3,7 +3,8 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { render } from '../utils';
 import { server } from '../mocks/server';
@@ -165,6 +166,85 @@ describe('StoragePage', () => {
       render(<StoragePage />);
       await screen.findByTestId('storage-box-11');
       expect(scrollSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('editing a location from its box', () => {
+    let locationPatch: { id: string; body: unknown } | null;
+    let deletedId: string | null;
+
+    beforeEach(() => {
+      locationPatch = null;
+      deletedId = null;
+      server.use(
+        http.patch('/api/v1/inventory/locations/:id', async ({ params, request }) => {
+          locationPatch = { id: String(params.id), body: await request.json() };
+          return HttpResponse.json({ ...locations[0], name: 'Drybox 1b', max_spools: 6 });
+        }),
+        http.delete('/api/v1/inventory/locations/:id', ({ params }) => {
+          deletedId = String(params.id);
+          return HttpResponse.json({ status: 'deleted' });
+        }),
+      );
+    });
+
+    it('shows an edit button on every location box but not on the box without a location', async () => {
+      render(<StoragePage />);
+      const drybox = await screen.findByTestId('storage-box-10');
+      expect(within(drybox).getByRole('button', { name: 'Edit Drybox 1' })).toBeInTheDocument();
+      expect(within(screen.getByTestId('storage-box-11')).getByRole('button', { name: 'Edit Shelf A' })).toBeInTheDocument();
+      expect(within(screen.getByTestId('storage-box-0')).queryByRole('button', { name: /^Edit/ })).toBeNull();
+    });
+
+    it('opens the editor with the values of that location and saves name and max spools', async () => {
+      const user = userEvent.setup();
+      render(<StoragePage />);
+      await user.click(await screen.findByRole('button', { name: 'Edit Drybox 1' }));
+
+      const dialog = await screen.findByRole('dialog');
+      const name = within(dialog).getByLabelText('Name');
+      const max = within(dialog).getByLabelText('Max. spools');
+      expect(name).toHaveValue('Drybox 1');
+      expect(max).toHaveValue(4);
+
+      await user.clear(name);
+      await user.type(name, 'Drybox 1b');
+      await user.clear(max);
+      await user.type(max, '6');
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+
+      await waitFor(() => expect(locationPatch).not.toBeNull());
+      expect(locationPatch).toEqual({ id: '10', body: { name: 'Drybox 1b', max_spools: 6 } });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('clears the limit with an explicit null when the field is emptied', async () => {
+      const user = userEvent.setup();
+      render(<StoragePage />);
+      await user.click(await screen.findByRole('button', { name: 'Edit Drybox 1' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.clear(within(dialog).getByLabelText('Max. spools'));
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(locationPatch).not.toBeNull());
+      expect(locationPatch).toEqual({ id: '10', body: { name: 'Drybox 1', max_spools: null } });
+    });
+
+    it('does not offer to delete a location that still holds spools', async () => {
+      const user = userEvent.setup();
+      render(<StoragePage />);
+      await user.click(await screen.findByRole('button', { name: 'Edit Drybox 1' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByRole('button', { name: 'Delete Drybox 1' })).toBeDisabled();
+    });
+
+    it('deletes an empty location after confirmation', async () => {
+      const user = userEvent.setup();
+      render(<StoragePage />);
+      await user.click(await screen.findByRole('button', { name: 'Edit Shelf A' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Delete Shelf A' }));
+      await user.click(await screen.findByRole('button', { name: 'Delete' }));
+      await waitFor(() => expect(deletedId).toBe('11'));
     });
   });
 });
