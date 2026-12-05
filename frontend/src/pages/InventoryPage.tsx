@@ -346,7 +346,7 @@ const columnCells: Record<string, (ctx: CellCtx) => ReactNode> = {
     if (!spool.location_id) return <span className={chipClass}>{spool.storage_location}</span>;
     return (
       <Link
-        to={`/storage#location-${spool.location_id}`}
+        to={`/storage#location-${spool.location_id}-spool-${spool.id}`}
         onClick={(e) => e.stopPropagation()}
         title={t('inventory.openInStorage', { name: spool.storage_location })}
         className={`${chipClass} hover:underline`}
@@ -2950,6 +2950,7 @@ function SpoolCard({
         </div>
         {(spool.location_id || spool.storage_location) && (
           <SpoolLocationFooter
+            spoolId={spool.id}
             locationId={spool.location_id ?? null}
             locationName={spool.storage_location ?? null}
             isLast={!spool.note}
@@ -3007,8 +3008,10 @@ function locationSensorCellColor(
 }
 
 function SpoolLocationFooter({
-  locationId, locationName, isLast, colorize, aboveColor, belowColor, optimalColor,
+  spoolId, locationId, locationName, isLast, colorize, aboveColor, belowColor, optimalColor,
 }: {
+  /** The spool the card shows: the link opens the storage page on this spool. */
+  spoolId: number;
   /** null for a legacy spool that only has the storage_location text. */
   locationId: number | null;
   locationName: string | null;
@@ -3052,7 +3055,7 @@ function SpoolLocationFooter({
     ? locationId !== null
       ? (
         <Link
-          to={`/storage#location-${locationId}`}
+          to={`/storage#location-${locationId}-spool-${spoolId}`}
           onClick={(e) => e.stopPropagation()}
           title={t('inventory.openInStorage', { name: locationName })}
           className="inline-flex items-center gap-1 min-w-0 truncate hover:text-bambu-green hover:underline"

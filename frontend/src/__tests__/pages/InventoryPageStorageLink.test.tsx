@@ -1,6 +1,7 @@
 /**
  * The storage location of a spool links to its box on the storage page, in
- * the table column and in the cards view.
+ * the table column and in the cards view, and the link names the spool so the
+ * storage page can highlight it.
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
@@ -47,7 +48,7 @@ describe('InventoryPage — storage location links', () => {
     render(<InventoryPageRouter />);
 
     const link = await screen.findByRole('link', { name: 'Drybox 1' });
-    expect(link).toHaveAttribute('href', '/storage#location-7');
+    expect(link).toHaveAttribute('href', '/storage#location-7-spool-5');
     // A spool that only has the legacy text has no box to open: plain text.
     expect(screen.getByText('Old shelf').closest('a')).toBeNull();
   });
@@ -64,7 +65,7 @@ describe('InventoryPage — storage location links', () => {
     await waitFor(() => expect(screen.queryAllByRole('columnheader')).toHaveLength(0));
     await waitFor(() => {
       const links = screen.getAllByRole('link', { name: /Drybox 1/ });
-      expect(links.some((a) => a.getAttribute('href') === '/storage#location-7')).toBe(true);
+      expect(links.some((a) => a.getAttribute('href') === '/storage#location-7-spool-5')).toBe(true);
     });
     expect(screen.getByText('Old shelf').closest('a')).toBeNull();
   });

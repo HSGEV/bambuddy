@@ -44,17 +44,21 @@ interface SpoolSlotProps {
   spool: InventorySpool;
   draggable: boolean;
   dimmed: boolean;
+  /** True for a moment after a deep link (#location-<id>-spool-<id>) jumped to this spool. */
+  highlighted: boolean;
   onDragStart: (spoolId: number) => void;
   onDragEnd: () => void;
 }
 
-function SpoolSlot({ spool, draggable, dimmed, onDragStart, onDragEnd }: SpoolSlotProps) {
+function SpoolSlot({ spool, draggable, dimmed, highlighted, onDragStart, onDragEnd }: SpoolSlotProps) {
   const { t } = useTranslation();
   const percent = remainingPercent(spool);
   const label = `${spoolTitle(spool)}${spool.color_name ? ` · ${spool.color_name}` : ''}`;
 
   return (
     <Link
+      id={`storage-spool-${spool.id}`}
+      data-highlighted={highlighted ? 'true' : undefined}
       to={`/inventory?spool=${spool.id}`}
       draggable={draggable}
       onDragStart={(e) => {
@@ -64,9 +68,9 @@ function SpoolSlot({ spool, draggable, dimmed, onDragStart, onDragEnd }: SpoolSl
       }}
       onDragEnd={onDragEnd}
       title={`#${spool.id} ${label} — ${t('storage.remaining', { percent: Math.round(percent) })}`}
-      className={`flex items-center gap-2 rounded-lg border border-bambu-dark-tertiary bg-bambu-dark px-2 py-2 min-w-0 hover:border-bambu-green transition-colors ${
-        draggable ? 'cursor-grab active:cursor-grabbing' : ''
-      } ${dimmed ? 'opacity-30' : ''}`}
+      className={`flex items-center gap-2 rounded-lg border bg-bambu-dark px-2 py-2 min-w-0 hover:border-bambu-green transition-shadow ${
+        highlighted ? 'border-bambu-green ring-2 ring-bambu-green' : 'border-bambu-dark-tertiary'
+      } ${draggable ? 'cursor-grab active:cursor-grabbing' : ''} ${dimmed ? 'opacity-30' : ''}`}
     >
       <FilamentSwatch
         rgba={spool.rgba}
@@ -141,6 +145,7 @@ interface StorageBoxCardProps {
   dimmedSpoolIds: Set<number> | null;
   /** True for a moment after a deep link (#location-<id>) jumped here. */
   highlighted: boolean;
+  highlightedSpoolId: number | null;
   onDragStart: (spoolId: number) => void;
   onDragEnd: () => void;
   onDropSpool: (spoolId: number, targetLocationId: number) => void;
@@ -153,6 +158,7 @@ function StorageBoxCard({
   draggingSpoolId,
   dimmedSpoolIds,
   highlighted,
+  highlightedSpoolId,
   onDragStart,
   onDragEnd,
   onDropSpool,
@@ -224,6 +230,7 @@ function StorageBoxCard({
             spool={spool}
             draggable={canMove}
             dimmed={dimmedSpoolIds !== null && !dimmedSpoolIds.has(spool.id)}
+            highlighted={highlightedSpoolId === spool.id}
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
           />
@@ -255,8 +262,9 @@ export default function StoragePage() {
   const [manageOpen, setManageOpen] = useState(false);
   const [draggingSpoolId, setDraggingSpoolId] = useState<number | null>(null);
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
-  // The hash a jump has already been done for, so a refetch does not scroll again.
-  const jumpedHashRef = useRef<string | null>(null);
+  const [highlightedSpoolId, setHighlightedSpoolId] = useState<number | null>(null);
+  // The link a jump has already been done for, so a refetch does not scroll again.
+  const jumpedLinkRef = useRef<string | null>(null);
   const { hash } = useLocation();
 
   const { data: spoolmanSettings } = useQuery({
@@ -342,33 +350,47 @@ export default function StoragePage() {
     });
   }, [boxes, onlyFree, onlyAlerts, readingsByLocation, query, dimmedSpoolIds, draggingSpoolId]);
 
-  // Deep link from the inventory (/storage#location-<id>): clear the filters
-  // so the target box cannot be hidden, then scroll to it once it is rendered
-  // and ring it for a moment.
-  const targetId = useMemo(() => {
-    const match = /^#location-(\d+)$/.exec(hash);
-    return match ? Number(match[1]) : null;
+  // Deep link from the inventory (/storage#location-<id> or
+  // /storage#location-<id>-spool-<spoolId>): clear the filters so the target
+  // cannot be hidden, then scroll to the spool (or to the box when no spool is
+  // given) once it is rendered and ring it for a moment.
+  const { targetId, targetSpoolId } = useMemo(() => {
+    const match = /^#location-(\d+)(?:-spool-(\d+))?$/.exec(hash);
+    return {
+      targetId: match ? Number(match[1]) : null,
+      targetSpoolId: match?.[2] ? Number(match[2]) : null,
+    };
   }, [hash]);
   const isLoading = !spoolmanReady || spoolsLoading || locationsLoading;
+  const linkKey = hash;
 
   useEffect(() => {
-    if (targetId === null || isLoading || jumpedHashRef.current === hash) return;
+    if (targetId === null || isLoading || jumpedLinkRef.current === linkKey) return;
     if (search || onlyAlerts || onlyFree) {
       setSearch('');
       setOnlyAlerts(false);
       setOnlyFree(false);
       return;
     }
-    const el = document.getElementById(`location-${targetId}`);
-    if (!el) return;
-    jumpedHashRef.current = hash;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const boxEl = document.getElementById(`location-${targetId}`);
+    if (!boxEl) return;
+    // The spool only counts when it still sits in the linked box; if it was
+    // moved meanwhile the jump falls back to the box.
+    const spoolInBox =
+      targetSpoolId !== null && spools.some((s) => s.id === targetSpoolId && (s.location_id ?? UNASSIGNED) === targetId);
+    const spoolEl = spoolInBox ? document.getElementById(`storage-spool-${targetSpoolId}`) : null;
+    jumpedLinkRef.current = linkKey;
+    (spoolEl ?? boxEl).scrollIntoView({ behavior: 'smooth', block: 'center' });
     setHighlightedId(targetId);
-  }, [targetId, hash, isLoading, search, onlyAlerts, onlyFree, visibleBoxes]);
+    setHighlightedSpoolId(spoolEl ? targetSpoolId : null);
+  }, [targetId, targetSpoolId, linkKey, isLoading, search, onlyAlerts, onlyFree, visibleBoxes, spools]);
 
   useEffect(() => {
     if (highlightedId === null) return;
-    const timer = window.setTimeout(() => setHighlightedId(null), 2000);
+    const timer = window.setTimeout(() => {
+      setHighlightedId(null);
+      setHighlightedSpoolId(null);
+    }, 2000);
     return () => window.clearTimeout(timer);
   }, [highlightedId]);
 
@@ -460,6 +482,7 @@ export default function StoragePage() {
               draggingSpoolId={draggingSpoolId}
               dimmedSpoolIds={dimmedSpoolIds}
               highlighted={highlightedId === box.id}
+              highlightedSpoolId={highlightedSpoolId}
               onDragStart={setDraggingSpoolId}
               onDragEnd={() => setDraggingSpoolId(null)}
               onDropSpool={handleDropSpool}

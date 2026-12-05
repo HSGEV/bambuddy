@@ -137,6 +137,29 @@ describe('StoragePage', () => {
       expect(screen.getByTestId('storage-box-10')).not.toHaveAttribute('data-highlighted');
     });
 
+    it('rings the linked spool, not the others, and scrolls to it', async () => {
+      const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+      window.history.pushState({}, '', '/storage#location-10-spool-2');
+      render(<StoragePage />);
+      const box = await screen.findByTestId('storage-box-10');
+      await waitFor(() => expect(document.getElementById('storage-spool-2')).toHaveAttribute('data-highlighted', 'true'));
+      expect(document.getElementById('storage-spool-1')).not.toHaveAttribute('data-highlighted');
+      expect(box).toHaveAttribute('data-highlighted', 'true');
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(scrollSpy.mock.instances[0]).toBe(document.getElementById('storage-spool-2'));
+    });
+
+    it('falls back to the box when the spool no longer sits in it', async () => {
+      const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+      // Spool 2 is in box 10, the link says box 11.
+      window.history.pushState({}, '', '/storage#location-11-spool-2');
+      render(<StoragePage />);
+      const box = await screen.findByTestId('storage-box-11');
+      await waitFor(() => expect(box).toHaveAttribute('data-highlighted', 'true'));
+      expect(document.getElementById('storage-spool-2')).not.toHaveAttribute('data-highlighted');
+      expect(scrollSpy.mock.instances[0]).toBe(box);
+    });
+
     it('does not scroll without a hash', async () => {
       const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
       render(<StoragePage />);
